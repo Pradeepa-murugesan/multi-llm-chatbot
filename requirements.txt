@@ -1,0 +1,10 @@
+flask
+langchain
+langchain-openai
+langchain-anthropic
+langchain-google-genai
+langchain-groq
+langchain-mistral
+langchain-huggingface
+langchain-cohere
+python-dotenv

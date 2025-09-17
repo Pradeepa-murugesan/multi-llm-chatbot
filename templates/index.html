@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TutorBot</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap');
+
+        body {
+            font-family: 'Roboto', sans-serif;
+            display: flex;
+            height: 100vh;
+            margin: 0;
+            background-color: #2c3e50; /* Dark blue-gray background */
+            color: #ecf0f1; /* Light gray text */
+        }
+        
+        #sidebar {
+            width: 300px;
+            background-color: #34495e; /* Slightly lighter shade for sidebar */
+            padding: 20px;
+            box-shadow: 2px 0 10px rgba(0,0,0,0.5);
+            display: flex;
+            flex-direction: column;
+            border-right: 1px solid #4a647d;
+        }
+
+        #sidebar h2, #sidebar h3 {
+            color: #ecf0f1;
+            border-bottom: 2px solid #3498db;
+            padding-bottom: 10px;
+            margin-bottom: 20px;
+        }
+
+        #main-chat {
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+        }
+
+        #chat-header {
+            padding: 20px;
+            background-color: #34495e;
+            color: #ecf0f1;
+            font-size: 1.5em;
+            font-weight: 500;
+            text-align: center;
+            border-bottom: 1px solid #4a647d;
+        }
+
+        #chat-container {
+            flex-grow: 1;
+            padding: 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .message-box {
+            padding: 15px;
+            border-radius: 20px;
+            max-width: 75%;
+            word-wrap: break-word;
+            animation: fadeIn 0.5s ease-in-out;
+        }
+
+        .user-message {
+            background-color: #3498db; /* Vibrant blue accent color */
+            color: white;
+            align-self: flex-end;
+            border-top-right-radius: 5px;
+        }
+
+        .ai-message {
+            background-color: #4a647d; /* Dark gray for AI messages */
+            color: #ecf0f1;
+            align-self: flex-start;
+            border-top-left-radius: 5px;
+        }
+
+        #input-form {
+            display: flex;
+            padding: 20px;
+            background-color: #34495e;
+            border-top: 1px solid #4a647d;
+            gap: 10px;
+        }
+
+        #input-field {
+            flex-grow: 1;
+            padding: 15px;
+            border-radius: 25px;
+            border: 1px solid #4a647d;
+            background-color: #2c3e50;
+            color: #ecf0f1;
+            font-size: 1em;
+            outline: none;
+        }
+
+        #input-field::placeholder {
+            color: #95a5a6;
+        }
+
+        #send-button {
+            padding: 15px 30px;
+            border-radius: 25px;
+            border: none;
+            background-color: #3498db;
+            color: white;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background-color 0.3s ease;
+        }
+
+        #send-button:hover {
+            background-color: #2980b9;
+        }
+        
+        button {
+            padding: 10px 15px;
+            margin-bottom: 10px;
+            border-radius: 5px;
+            border: 1px solid #3498db;
+            background-color: transparent;
+            color: #3498db;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        button:hover {
+            background-color: #3498db;
+            color: white;
+        }
+
+        select {
+            padding: 10px;
+            border-radius: 5px;
+            background-color: #4a647d;
+            color: #ecf0f1;
+            border: 1px solid #3498db;
+            margin-bottom: 15px;
+        }
+
+        #session-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+
+        .session-item {
+            padding: 12px;
+            cursor: pointer;
+            border-radius: 5px;
+            margin-bottom: 8px;
+            background-color: #2c3e50;
+            transition: background-color 0.3s ease;
+        }
+
+        .session-item:hover {
+            background-color: #4a647d;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body>
+    <div id="sidebar">
+        <h2>Configuration</h2>
+        <label for="llm-select">Select LLM Provider:</label>
+        <select id="llm-select">
+            <option value="Groq">Groq</option>
+            <option value="Gemini">Gemini</option>
+            <option value="OpenAI">OpenAI</option>
+            <option value="Mistral">Mistral</option>
+            <option value="Cohere">Cohere</option>
+            
+        </select>
+        <br>
+        <label for="prompt-select">Select Prompt Type:</label>
+        <select id="prompt-select">
+            <option value="Python Tutor">Python Tutor</option>
+            <option value="Flask Tutor">Flask Tutor</option>
+            <option value="Git Tutor">Git Tutor</option>
+        </select>
+        <hr>
+        <button id="new-chat-btn">Start New Chat</button>
+        <button id="clear-chat-btn">Clear Current Chat</button>
+        <hr>
+        <h3>Chat History</h3>
+        <ul id="session-list"></ul>
+    </div>
+    
+    <div id="main-chat">
+        <div id="chat-header">TutorBot: Your AI Learning Assistant</div>
+        <div id="chat-container"></div>
+        <form id="input-form">
+            <input type="text" id="input-field" placeholder="Ask your question here...">
+            <button type="submit" id="send-button">Send</button>
+        </form>
+    </div>
+    <script>
+    let currentSessionId = localStorage.getItem('currentSessionId') || uuidv4();
+    localStorage.setItem('currentSessionId', currentSessionId);
+
+    function uuidv4() {
+        return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
+            var r = Math.random() * 16 | 0, v = c == 'x' ? r : (r & 0x3 | 0x8);
+            return v.toString(16);
+        });
+    }
+
+    async function fetchSessions() {
+        try {
+            const response = await fetch('/get_sessions');
+            if (!response.ok) throw new Error('Failed to fetch sessions.');
+            const titles = await response.json();
+            const list = document.getElementById('session-list');
+            list.innerHTML = '';
+            for (const [id, title] of Object.entries(titles)) {
+                const li = document.createElement('li');
+                li.className = 'session-item';
+                li.innerText = title;
+                li.onclick = () => loadSession(id);
+                list.appendChild(li);
+            }
+        } catch (error) {
+            console.error('Error fetching sessions:', error);
+        }
+    }
+
+    async function loadSession(sessionId) {
+        currentSessionId = sessionId;
+        localStorage.setItem('currentSessionId', currentSessionId);
+        try {
+            const response = await fetch('/get_history', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ session_id: currentSessionId })
+            });
+            if (!response.ok) throw new Error('Failed to load session history.');
+            const data = await response.json();
+            const chatContainer = document.getElementById('chat-container');
+            chatContainer.innerHTML = '';
+            data.history.forEach(msg => {
+                displayMessage(msg.human, 'user');
+                displayMessage(msg.ai, 'ai');
+            });
+        } catch (error) {
+            console.error('Error loading history:', error);
+        }
+    }
+
+    function displayMessage(message, sender) {
+        const chatContainer = document.getElementById('chat-container');
+        const msgDiv = document.createElement('div');
+        msgDiv.className = `message-box ${sender}-message`;
+        
+        const timestampRegex = /^\[(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\] (.+)/;
+        const match = message.match(timestampRegex);
+        
+        if (match) {
+            const timestamp = match[1];
+            const content = match[2];
+            
+            const timestampSpan = document.createElement('span');
+            timestampSpan.className = 'timestamp';
+            timestampSpan.innerText = timestamp;
+            
+            msgDiv.appendChild(timestampSpan);
+            msgDiv.appendChild(document.createTextNode(content));
+        } else {
+            msgDiv.innerText = message;
+        }
+        
+        chatContainer.appendChild(msgDiv);
+        chatContainer.scrollTop = chatContainer.scrollHeight;
+    }
+
+    document.getElementById('input-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const inputField = document.getElementById('input-field');
+        const question = inputField.value;
+        if (!question.trim() === '') return;
+
+        displayMessage(question, 'user');
+        inputField.value = '';
+
+        try {
+            const response = await fetch('/chat', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    question: question,
+                    session_id: currentSessionId,
+                    llm_name: document.getElementById('llm-select').value,
+                    prompt_name: document.getElementById('prompt-select').value
+                })
+            });
+
+            if (!response.ok) {
+                const errorData = await response.json();
+                console.error('API Error:', errorData.error);
+                displayMessage('Error: ' + (errorData.error || 'An unexpected error occurred.'), 'ai');
+                return;
+            }
+
+            const data = await response.json();
+            displayMessage(data.response, 'ai');
+            fetchSessions();
+            
+        } catch (error) {
+            console.error('Fetch Error:', error);
+            displayMessage('An unexpected error occurred. Please check the console.', 'ai');
+        }
+    });
+
+    document.getElementById('new-chat-btn').addEventListener('click', () => {
+        currentSessionId = uuidv4();
+        localStorage.setItem('currentSessionId', currentSessionId);
+        document.getElementById('chat-container').innerHTML = '';
+        fetchSessions();
+    });
+
+    document.getElementById('clear-chat-btn').addEventListener('click', async () => {
+        try {
+            const response = await fetch('/clear_session', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ session_id: currentSessionId })
+            });
+            if (!response.ok) throw new Error('Failed to clear session.');
+            currentSessionId = uuidv4();
+            localStorage.setItem('currentSessionId', currentSessionId);
+            document.getElementById('chat-container').innerHTML = '';
+            fetchSessions();
+        } catch (error) {
+            console.error('Error clearing session:', error);
+        }
+    });
+
+    window.onload = () => {
+        fetchSessions();
+        loadSession(currentSessionId);
+    };
+</script>
+
+</body>
+</html>
